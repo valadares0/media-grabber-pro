@@ -467,25 +467,34 @@ async function scoreWithGemini(words, meta, opts, onFixing) {
   const min = opts.minLen || 25;
   const max = opts.maxLen || 60;
   const n = opts.count || 8;
-  const prompt = `Você é um editor especialista em vídeos virais (Shorts, Reels, TikTok), como o OpusClip.
-Vídeo: "${meta.title}" (canal: ${meta.uploader || "?"}, duração ${Math.round(meta.duration || 0)}s).
-Abaixo a transcrição com timestamps em segundos.
+  const prompt = `Você é um diretor e editor sênior especialista em vídeos virais (Shorts, Reels, TikTok) de alta retenção (nível OpusClip Pro / Alex Hormozi / Daniel Gaia).
+Vídeo: "${meta.title}" (canal: ${meta.uploader || "?"}, duração total ${Math.round(meta.duration || 0)}s).
+Abaixo está a transcrição integral cronometrada em segundos.
 
-Encontre os ${n} MELHORES trechos autossuficientes para virar cortes virais.
-Duração média aproximada: em torno de ${min}s a ${max}s — mas PRIORIZE SEMPRE concluir o assunto!
-REGRA OBRIGATÓRIA DE CORTE:
-- NUNCA corte no meio de uma frase ou antes da pessoa terminar a explicação/conclusão do assunto.
-- O "start" DEVE ser no início exato de uma frase (nunca no meio de um raciocínio).
-- O "end" DEVE ser APÓS o ponto final/conclusão da última frase do assunto (com ~0.5s de folga depois da última palavra falada). Prefira estender 5 a 15 segundos a cortar alguém falando!
-Critérios: gancho forte nos 3 primeiros segundos, emoção/polêmica/humor/revelação, começo e fim em frases completas com conclusão clara, faz sentido sem contexto.
-${opts.focus ? "Foco pedido pelo usuário: " + opts.focus : ""}
+SUA MISSÃO CRÍTICA:
+1. LEITURA E INTERPRETAÇÃO DO CONTEXTO:
+   - Leia a transcrição como um todo para entender a mensagem central, as premissas, os argumentos e a tese do orador.
+   - NUNCA selecione trechos soltos, fragmentados ou que dependam de explicações anteriores que o espectador não viu.
+   - O corte precisa fazer TOTAL sentido sozinho (autossuficiente). Qualquer pessoa que der play precisa entender o contexto imediato, o desenvolvimento e a moral/conclusão da história.
 
-Responda APENAS JSON neste formato:
-{"clips":[{"start":120,"end":165,"title":"título chamativo curto","hook":"texto de gancho na tela (máx 6 palavras, MAIÚSCULAS)","score":90,"musicMood":"calm","scores":{"hook":90,"flow":85,"value":92,"trend":88},"reason":"por que viraliza (1 frase)","caption":"legenda do post com emojis","hashtags":["#tag"]}]}
-Para "musicMood", use: "calm" (sermão, fé, reflexão, piano suave), "epic" (inspiradora, orquestral), "hype" (animada, viral, rápida, dinâmica), ou "tense" (suspense, alerta, mistério).
-Use sempre números em segundos para start e end. Ordene por score decrescente. Escreva em português.
+2. ESTRUTURA OBRIGATÓRIA DE CADA CORTE VIRAL:
+   - Gancho inicial (0-3s): Frase provocativa, pergunta intrigante, quebra de expectativa ou afirmação forte que contextualiza o assunto.
+   - Corpo / Explicação: Raciocínio fluido com princípio, meio e fim.
+   - Conclusão / Clímax: Frase de fechamento impactante ou lição prática memorável.
 
-TRANSCRIÇÃO:
+3. REGRAS TÉCNICAS E LIMITES:
+   - Encontre os ${n} MELHORES trechos completos.
+   - Duração média: em torno de ${min}s a ${max}s (flexível: se o raciocínio exigir até +20s para fechar perfeitamente com chave de ouro, estenda o corte!).
+   - Início ("start"): Exatamente na primeira palavra da frase de abertura (nunca corte com a pessoa já no meio de uma ideia).
+   - Término ("end"): Exatamente após a última palavra da conclusão/desfecho (+ ~0.5s de respiro). JAMAIS corte com a pessoa respirando ou ainda desenvolvendo uma ideia.
+${opts.focus ? "   - Foco temático solicitado: " + opts.focus : ""}
+
+Responda APENAS JSON válido no seguinte formato:
+{"clips":[{"start":120,"end":165,"title":"título chamativo curto","hook":"texto de gancho na tela (máx 6 palavras, MAIÚSCULAS)","score":95,"musicMood":"calm","scores":{"hook":95,"flow":90,"value":95,"trend":90},"reason":"Explicação clara de por que este corte é completo e viral (contexto + impacto)","caption":"legenda do post com emojis e chamada para ação","hashtags":["#tag1","#tag2"]}]}
+Para "musicMood", use: "calm" (reflexão, fé, sermão, sabedoria, piano), "epic" (inspiração, superação), "hype" (energia alta, choque), ou "tense" (alerta, atenção).
+Ordene por score decrescente. Escreva títulos, ganchos e razões em português impecável.
+
+TRANSCRIÇÃO CRONOMETRADA:
 ${transcript}`;
   const json = await callGemini([{ text: prompt }], onFixing);
   const arr = Array.isArray(json)
@@ -1222,8 +1231,8 @@ module.exports = function createAiClips(ctx) {
           : [mid];
       }
     }
-    if ((!plano.titulos || !plano.titulos.length) && padrao.titulo_gancho?.ativo) {
-      const rawHook = String(body.hook || body.title || "")
+    if ((!plano.titulos || !plano.titulos.length) && body.hook && padrao.titulo_gancho?.ativo) {
+      const rawHook = String(body.hook || "")
         .replace(/_/g, " ")
         .replace(/\s+/g, " ")
         .trim();

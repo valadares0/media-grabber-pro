@@ -763,15 +763,15 @@ function openPadraoPreviewModal(p) {
   }
   canvasWrap.appendChild(canvas);
 
-  // Lado direito: Detalhes de fontes, cores e ações
+  // Lado direito: Detalhes e personalizador de fontes, cores e ações
   const info = document.createElement("div");
-  info.style.cssText = "flex:1;min-width:260px;display:flex;flex-direction:column;gap:12px";
+  info.style.cssText = "flex:1;min-width:280px;display:flex;flex-direction:column;gap:10px";
 
   const head = document.createElement("div");
   head.style.cssText = "display:flex;justify-content:space-between;align-items:center";
   const h3 = document.createElement("h3");
-  h3.style.cssText = "margin:0;font-size:17px";
-  h3.textContent = p.nome || p.id;
+  h3.style.cssText = "margin:0;font-size:17px;display:flex;align-items:center;gap:6px";
+  h3.innerHTML = `🎨 Personalizar Padrão: <span style="color:#60a5fa">${p.nome || p.id}</span>`;
   const closeBtn = document.createElement("button");
   closeBtn.className = "ghost";
   closeBtn.textContent = "✕ Fechar";
@@ -780,35 +780,198 @@ function openPadraoPreviewModal(p) {
   head.appendChild(closeBtn);
   info.appendChild(head);
 
-  const specs = document.createElement("div");
-  specs.style.cssText = "display:grid;gap:8px;font-size:13px;background:#0b1020;padding:12px;border-radius:10px;border:1px solid #1e293b";
-  const addSpec = (k, v, swatchHex) => {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px";
-    const kl = document.createElement("span"); kl.style.color = "#94a3b8"; kl.textContent = k;
-    const vr = document.createElement("span"); vr.style.cssText = "display:flex;align-items:center;gap:6px;font-weight:600";
-    if (swatchHex) {
-      const dot = document.createElement("span");
-      dot.style.cssText = `width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,0.3);background:${swatchHex};display:inline-block`;
-      vr.appendChild(dot);
+  // Estado mutável do editor
+  let editFont = leg.fonte || "Montserrat ExtraBold";
+  let editCorTexto = corTexto;
+  let editCorAtiva = corAtiva;
+  let editCorContorno = corContorno;
+  let editTamPx = tamPx;
+  let editCentroY = centroY;
+  let editCaixaAlta = caixaAlta;
+  let editTrimSilences = pad.ritmo?.cortar_pausas_acima_s || 0.35;
+
+  const redrawCanvas = () => {
+    // Redesenha fundo estilo estúdio
+    ctx.clearRect(0, 0, 540, 960);
+    const bgGrad = ctx.createLinearGradient(0, 0, 540, 960);
+    bgGrad.addColorStop(0, "#1e293b");
+    bgGrad.addColorStop(0.45, "#0f172a");
+    bgGrad.addColorStop(1, "#020617");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 540, 960);
+
+    const rad = ctx.createRadialGradient(270, 340, 30, 270, 380, 280);
+    rad.addColorStop(0, "rgba(99,102,241,0.22)");
+    rad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, 540, 960);
+    ctx.fillStyle = "rgba(148,163,184,0.16)";
+    ctx.beginPath(); ctx.arc(270, 310, 74, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(270, 560, 145, 190, 0, Math.PI, 0, true); ctx.fill();
+
+    const legGrad = ctx.createLinearGradient(0, 560, 0, 960);
+    legGrad.addColorStop(0, "rgba(0,0,0,0)");
+    legGrad.addColorStop(1, "rgba(0,0,0,0.72)");
+    ctx.fillStyle = legGrad;
+    ctx.fillRect(0, 560, 540, 400);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.setLineDash([6, 6]);
+    ctx.strokeRect(20, 110, 460, 740);
+    ctx.setLineDash([]);
+
+    if (leg.ativo !== false) {
+      const fontScale = 0.5;
+      const fSize = Math.max(16, Math.round(editTamPx * fontScale));
+      const yPos = Math.round(editCentroY * fontScale);
+      const weight = (leg.peso || 800) >= 700 ? "900" : "700";
+      ctx.font = `${weight} ${fSize}px "${editFont}", "Montserrat", "Segoe UI", Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const l1 = editCaixaAlta ? "ESSE É O ESTILO" : "Esse é o estilo";
+      const w1 = editCaixaAlta ? "DA SUA " : "da sua ";
+      const w2 = editCaixaAlta ? "LEGENDA" : "legenda";
+
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      ctx.lineWidth = Math.max(2, (leg.contorno?.espessura_px || 3) * 1.1);
+      ctx.strokeStyle = editCorContorno;
+
+      ctx.strokeText(l1, 270, yPos - fSize * 0.65);
+      ctx.fillStyle = editCorTexto;
+      ctx.fillText(l1, 270, yPos - fSize * 0.65);
+
+      const m1 = ctx.measureText(w1).width;
+      const m2 = ctx.measureText(w2).width;
+      const startX = 270 - (m1 + m2) / 2;
+      ctx.textAlign = "left";
+      ctx.strokeText(w1, startX, yPos + fSize * 0.55);
+      ctx.fillStyle = editCorTexto;
+      ctx.fillText(w1, startX, yPos + fSize * 0.55);
+      ctx.strokeText(w2, startX + m1, yPos + fSize * 0.55);
+      ctx.fillStyle = editCorAtiva;
+      ctx.fillText(w2, startX + m1, yPos + fSize * 0.55);
+
+      if (dest) {
+        ctx.textAlign = "center";
+        const dSize = Math.max(16, Math.round((dest.tamanho_px || editTamPx * 1.1) * fontScale));
+        ctx.font = `900 ${dSize}px "${dest.fonte || editFont}", "Montserrat", sans-serif`;
+        const dTxt = (dest.caixa === "alta" ? "DESTAQUE DE IMPACTO" : "Destaque de impacto");
+        ctx.strokeText(dTxt, 270, yPos + fSize * 1.8);
+        ctx.fillStyle = dest.cor || editCorAtiva;
+        ctx.fillText(dTxt, 270, yPos + fSize * 1.8);
+      }
     }
-    const vt = document.createElement("span"); vt.textContent = v;
-    vr.appendChild(vt);
-    row.appendChild(kl); row.appendChild(vr);
-    specs.appendChild(row);
   };
-  addSpec("Fonte", fonteNome);
-  addSpec("Tamanho / Posição", `${tamPx}px · Y=${centroY}px (${caixaAlta ? "MAIÚSCULAS" : "Original"})`);
-  addSpec("Cor principal", corTexto, corTexto);
-  addSpec("Cor de destaque", corAtiva, corAtiva);
-  addSpec("Contorno", corContorno, corContorno);
-  addSpec("Corte de pausas", `> ${pad.ritmo?.cortar_pausas_acima_s || 0.45}s`);
-  info.appendChild(specs);
+
+  const formBox = document.createElement("div");
+  formBox.style.cssText = "display:grid;gap:10px;font-size:13px;background:#0b1020;padding:14px;border-radius:10px;border:1px solid #1e293b";
+
+  // Campo 1: Fonte
+  const fontRow = document.createElement("div");
+  fontRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px";
+  fontRow.innerHTML = `<span style="color:#94a3b8">📝 Fonte:</span>`;
+  const fontSel = document.createElement("select");
+  fontSel.style.cssText = "background:#1e293b;color:#fff;border:1px solid #334155;padding:4px 8px;border-radius:6px;max-width:170px";
+  ["Montserrat ExtraBold", "Montserrat", "Inter", "Playfair Display", "Lexend", "Syne", "Segoe UI", "Arial Black"].forEach((fn) => {
+    const opt = document.createElement("option");
+    opt.value = fn; opt.textContent = fn;
+    if (editFont.toLowerCase().includes(fn.toLowerCase().split(" ")[0])) opt.selected = true;
+    fontSel.appendChild(opt);
+  });
+  fontSel.onchange = () => { editFont = fontSel.value; redrawCanvas(); };
+  fontRow.appendChild(fontSel);
+  formBox.appendChild(fontRow);
+
+  // Campo 2: Cores (Principal, Destaque, Contorno)
+  const colorsRow = document.createElement("div");
+  colorsRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px";
+  colorsRow.innerHTML = `<span style="color:#94a3b8">🎨 Cores:</span>`;
+  const colorsWrap = document.createElement("div");
+  colorsWrap.style.cssText = "display:flex;align-items:center;gap:10px";
+
+  const mkColorInput = (title, val, onChange) => {
+    const wrap = document.createElement("label");
+    wrap.style.cssText = "display:flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;cursor:pointer";
+    wrap.title = title;
+    const inp = document.createElement("input");
+    inp.type = "color";
+    inp.value = val.startsWith("#") ? val.slice(0, 7) : "#ffffff";
+    inp.style.cssText = "width:24px;height:24px;padding:0;border:none;border-radius:4px;background:none;cursor:pointer";
+    inp.oninput = () => { onChange(inp.value); redrawCanvas(); };
+    wrap.appendChild(inp);
+    wrap.appendChild(document.createTextNode(title));
+    return wrap;
+  };
+  colorsWrap.appendChild(mkColorInput("Texto", editCorTexto, (v) => { editCorTexto = v; }));
+  colorsWrap.appendChild(mkColorInput("Destaque", editCorAtiva, (v) => { editCorAtiva = v; }));
+  colorsWrap.appendChild(mkColorInput("Borda", editCorContorno, (v) => { editCorContorno = v; }));
+  colorsRow.appendChild(colorsWrap);
+  formBox.appendChild(colorsRow);
+
+  // Campo 3: Tamanho & Posição Y
+  const sizePosRow = document.createElement("div");
+  sizePosRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px";
+  sizePosRow.innerHTML = `<span style="color:#94a3b8">📐 Tam / Altura Y:</span>`;
+  const sizePosWrap = document.createElement("div");
+  sizePosWrap.style.cssText = "display:flex;align-items:center;gap:8px";
+
+  const sizeInp = document.createElement("input");
+  sizeInp.type = "number"; sizeInp.min = "24"; sizeInp.max = "120"; sizeInp.value = editTamPx;
+  sizeInp.title = "Tamanho da fonte em pixels (base 1080x1920)";
+  sizeInp.style.cssText = "width:55px;background:#1e293b;color:#fff;border:1px solid #334155;padding:4px;border-radius:6px;text-align:center";
+  sizeInp.oninput = () => { editTamPx = Number(sizeInp.value) || 60; redrawCanvas(); };
+
+  const yInp = document.createElement("input");
+  yInp.type = "number"; yInp.min = "400"; yInp.max = "1800"; yInp.value = editCentroY;
+  yInp.title = "Posição vertical Y da legenda (ex: 1480 = terço inferior)";
+  yInp.style.cssText = "width:65px;background:#1e293b;color:#fff;border:1px solid #334155;padding:4px;border-radius:6px;text-align:center";
+  yInp.oninput = () => { editCentroY = Number(yInp.value) || 1480; redrawCanvas(); };
+
+  sizePosWrap.appendChild(document.createTextNode("Tam:"));
+  sizePosWrap.appendChild(sizeInp);
+  sizePosWrap.appendChild(document.createTextNode("Y:"));
+  sizePosWrap.appendChild(yInp);
+  sizePosRow.appendChild(sizePosWrap);
+  formBox.appendChild(sizePosRow);
+
+  // Campo 4: Caixa Alta & Silêncio
+  const optsRow = document.createElement("div");
+  optsRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px";
+  optsRow.innerHTML = `<span style="color:#94a3b8">✂️ Pausas & Caixa:</span>`;
+  const optsWrap = document.createElement("div");
+  optsWrap.style.cssText = "display:flex;align-items:center;gap:12px";
+
+  const capsLabel = document.createElement("label");
+  capsLabel.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer";
+  const capsChk = document.createElement("input");
+  capsChk.type = "checkbox"; capsChk.checked = editCaixaAlta;
+  capsChk.onchange = () => { editCaixaAlta = capsChk.checked; redrawCanvas(); };
+  capsLabel.appendChild(capsChk);
+  capsLabel.appendChild(document.createTextNode("MAIÚSCULAS"));
+
+  const pauseInp = document.createElement("input");
+  pauseInp.type = "number"; pauseInp.step = "0.05"; pauseInp.min = "0.15"; pauseInp.max = "1.5";
+  pauseInp.value = editTrimSilences;
+  pauseInp.title = "Cortar silêncios acima de quantos segundos (ex: 0.35s)";
+  pauseInp.style.cssText = "width:55px;background:#1e293b;color:#fff;border:1px solid #334155;padding:4px;border-radius:6px;text-align:center";
+  pauseInp.oninput = () => { editTrimSilences = parseFloat(pauseInp.value) || 0.35; };
+
+  optsWrap.appendChild(capsLabel);
+  optsWrap.appendChild(document.createTextNode("Pausas >"));
+  optsWrap.appendChild(pauseInp);
+  optsWrap.appendChild(document.createTextNode("s"));
+  optsRow.appendChild(optsWrap);
+  formBox.appendChild(optsRow);
+
+  info.appendChild(formBox);
 
   const pendList = [...(p.erros || []), ...(p.pendencias || [])];
   if (pendList.length) {
     const pBox = document.createElement("div");
-    pBox.style.cssText = "font-size:12px;background:#291f0a;border:1px solid #854d0e;color:#fde68a;padding:10px;border-radius:8px;max-height:110px;overflow:auto";
+    pBox.style.cssText = "font-size:12px;background:#291f0a;border:1px solid #854d0e;color:#fde68a;padding:8px 10px;border-radius:8px;max-height:80px;overflow:auto";
     pBox.textContent = "⚠ Pendências: " + pendList.join(" · ");
     info.appendChild(pBox);
   }
@@ -816,8 +979,49 @@ function openPadraoPreviewModal(p) {
   const actions = document.createElement("div");
   actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:auto";
 
+  const btnSave = document.createElement("button");
+  btnSave.className = "primary";
+  btnSave.textContent = "💾 Salvar Padrão";
+  btnSave.onclick = async () => {
+    btnSave.disabled = true;
+    btnSave.textContent = "⏳ Salvando...";
+    try {
+      const updatedPadrao = JSON.parse(JSON.stringify(pad));
+      if (!updatedPadrao.legenda) updatedPadrao.legenda = {};
+      updatedPadrao.legenda.fonte = editFont;
+      updatedPadrao.legenda.cor = editCorTexto;
+      if (!updatedPadrao.legenda.palavra_ativa) updatedPadrao.legenda.palavra_ativa = {};
+      updatedPadrao.legenda.palavra_ativa.cor = editCorAtiva;
+      if (!updatedPadrao.legenda.contorno) updatedPadrao.legenda.contorno = {};
+      updatedPadrao.legenda.contorno.cor = editCorContorno;
+      updatedPadrao.legenda.tamanho_px = editTamPx;
+      updatedPadrao.legenda.centro_y = editCentroY;
+      updatedPadrao.legenda.caixa = editCaixaAlta ? "alta" : "original";
+      if (!updatedPadrao.ritmo) updatedPadrao.ritmo = {};
+      updatedPadrao.ritmo.cortar_pausas_acima_s = editTrimSilences;
+      if (updatedPadrao.destaques && updatedPadrao.destaques[0]) {
+        updatedPadrao.destaques[0].cor = editCorAtiva;
+      }
+
+      const r = await api(`/api/padroes/${encodeURIComponent(p.id)}`, { padrao: updatedPadrao });
+      if (r && r.ok !== false) {
+        alert("✅ Padrão atualizado com sucesso!");
+        p.padrao = updatedPadrao;
+      } else {
+        alert("Erro ao salvar padrão: " + (r?.error || "Erro desconhecido"));
+      }
+    } catch (e) {
+      alert("Erro ao conectar com servidor: " + e.message);
+    } finally {
+      btnSave.disabled = false;
+      btnSave.textContent = "💾 Salvar Padrão";
+    }
+  };
+  actions.appendChild(btnSave);
+
   const btnUse = document.createElement("button");
   btnUse.className = "primary";
+  btnUse.style.background = "#2563eb";
   btnUse.textContent = "✓ Usar este padrão";
   btnUse.onclick = () => {
     const c = document.querySelector(`.preset-card[data-preset="${p.id}"]`);
@@ -828,7 +1032,7 @@ function openPadraoPreviewModal(p) {
 
   const btnFfmpeg = document.createElement("button");
   btnFfmpeg.className = "ghost";
-  btnFfmpeg.textContent = "🎬 Prova Real (FFmpeg)";
+  btnFfmpeg.textContent = "🎬 Prova Real";
   btnFfmpeg.onclick = async () => {
     btnFfmpeg.disabled = true;
     btnFfmpeg.textContent = "⏳ Gerando...";
@@ -843,21 +1047,10 @@ function openPadraoPreviewModal(p) {
       }
     } finally {
       btnFfmpeg.disabled = false;
-      btnFfmpeg.textContent = "🎬 Prova Real (FFmpeg)";
+      btnFfmpeg.textContent = "🎬 Prova Real";
     }
   };
   actions.appendChild(btnFfmpeg);
-
-  const btnRegra = document.createElement("button");
-  btnRegra.className = "ghost";
-  btnRegra.textContent = "📌 Salvar regra";
-  btnRegra.onclick = async () => {
-    const regra = prompt(`Regra permanente ("isso vale sempre") para "${p.nome}":`);
-    if (!regra || !regra.trim()) return;
-    const r = await api(`/api/padroes/${encodeURIComponent(p.id)}/correcao`, { regra: regra.trim(), origem: "studio_ui" });
-    alert(r.ok ? "✓ Regra salva neste padrão!" : ("Erro: " + (r.error || "")));
-  };
-  actions.appendChild(btnRegra);
 
   info.appendChild(actions);
   box.appendChild(canvasWrap);
@@ -995,7 +1188,10 @@ function previewClip(c, node) {
   prev.classList.toggle("vertical-sim", isVert);
 
   const video = document.createElement("video");
-  video.src = `${ENGINE}/api/ai/stream?url=${encodeURIComponent(current.url)}#t=${Math.floor(c.start)},${Math.ceil(c.end)}`;
+  getEngineToken().then((tok) => {
+    const tokParam = tok ? `&token=${encodeURIComponent(tok)}` : "";
+    video.src = `${ENGINE}/api/ai/stream?url=${encodeURIComponent(current.url)}${tokParam}#t=${Math.floor(c.start)},${Math.ceil(c.end)}`;
+  });
   video.controls = true;
   video.autoplay = true;
   video.playsInline = true;

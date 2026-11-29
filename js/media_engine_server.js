@@ -666,7 +666,7 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  const reqToken = String(req.headers["x-mg-token"] || "").trim();
+  const reqToken = String(req.headers["x-mg-token"] || parsedUrl.searchParams.get("token") || "").trim();
   if (reqToken !== ENGINE_TOKEN) {
     return send(401, { ok: false, error: "Unauthorized: missing or invalid X-MG-Token" });
   }
