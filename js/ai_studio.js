@@ -168,7 +168,12 @@ function renderUsage(u) {
 async function checkEngine() {
   const pill = $("engineStatus");
   try {
-    const h = await api("/api/health");
+    let h = await api("/api/health").catch(() => null);
+    if (!h || !h.ok) {
+      await chrome.runtime?.sendMessage({ action: "ENSURE_ENGINE" }).catch(() => {});
+      await new Promise(r => setTimeout(r, 1200));
+      h = await api("/api/health").catch(() => null);
+    }
     const c = await api("/api/ai/config");
     pill.textContent = `Motor ativo · ${c.hasKey ? "Gemini conectado ✓" : "sem chave Gemini"}`;
     pill.className = "pill " + (c.hasKey ? "ok" : "");
@@ -176,9 +181,10 @@ async function checkEngine() {
     $("modelInput").value = c.model || "";
     if (c.usage) renderUsage(c.usage);
     if (!c.hasKey) $("settings").classList.remove("hidden");
-    return !!h.ok;
+    return !!h?.ok;
   } catch (_) {
-    pill.textContent = "Motor desligado — execute INSTALAR_EXTENSAO.bat";
+    const isMac = navigator.platform?.toUpperCase().includes("MAC");
+    pill.textContent = isMac ? "Motor desligado — execute ATUALIZAR_NO_MAC.command" : "Motor desligado — execute INSTALAR_EXTENSAO.bat";
     pill.className = "pill bad";
     return false;
   }

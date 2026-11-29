@@ -896,8 +896,18 @@ module.exports = function createAiClips(ctx) {
         }
       });
       if (ff.code === 0 && fs.existsSync(outPath) && fs.statSync(outPath).size > 50000) {
-        previewCache.set(cacheKey, { path: outPath, createdAt: Date.now() });
-        return outPath;
+        // Verifica se a duração extraída bate com o trecho solicitado (evita cortes incompletos por HTTP Range)
+        let actualDur = 0;
+        try {
+          const pr = spawnSync(ffmpeg.replace(/ffmpeg(\.exe)?$/i, "ffprobe$1"), [
+            "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", outPath
+          ], { encoding: "utf8", windowsHide: true });
+          actualDur = Number(pr.stdout) || 0;
+        } catch (_) {}
+        if (actualDur >= dur * 0.75) {
+          previewCache.set(cacheKey, { path: outPath, createdAt: Date.now() });
+          return outPath;
+        }
       }
       try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch (_) {}
     }
@@ -1213,9 +1223,12 @@ module.exports = function createAiClips(ctx) {
       }
     }
     if ((!plano.titulos || !plano.titulos.length) && padrao.titulo_gancho?.ativo) {
-      const rawHook = String(body.hook || body.title || "").trim();
+      const rawHook = String(body.hook || body.title || "")
+        .replace(/_/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (rawHook) {
-        const parts = rawHook.split(/\s+/);
+        const parts = rawHook.split(" ");
         const half = Math.max(1, Math.ceil(parts.length / 2));
         plano.titulos = [{
           texto: parts.slice(0, half).join(" "),
