@@ -100,11 +100,16 @@ def analyze_video(video_path, model_path, allow_split=False):
             "segments": [{"start": 0.0, "end": max(1.0, duration), "mode": "single", "cx": 0.5, "cy": 0.45}],
         }
 
-    # Agrupa samples em cenas (shots)
+    # Agrupa samples em cenas (shots) ou janelas de reenquadramento quando o orador se desloca
     shots = []
     cur_shot = [samples[0]]
     for s in samples[1:]:
-        if s["is_cut"] and (s["t"] - cur_shot[0]["t"]) >= 0.6:
+        shot_dur = s["t"] - cur_shot[0]["t"]
+        # Detecta corte de câmera ou se o orador andou lateralmente (> 0.08 cx) em tomada longa (> 2.0s)
+        cur_cx = cur_shot[-1]["faces"][0]["cx"] if cur_shot[-1]["faces"] else None
+        new_cx = s["faces"][0]["cx"] if s["faces"] else None
+        moved = (shot_dur >= 2.0 and cur_cx is not None and new_cx is not None and abs(new_cx - cur_cx) >= 0.08)
+        if (s["is_cut"] and shot_dur >= 0.6) or moved or (shot_dur >= 4.5):
             shots.append(cur_shot)
             cur_shot = [s]
         else:
@@ -169,14 +174,14 @@ def analyze_video(video_path, model_path, allow_split=False):
                 "cy": 0.45,
             })
 
-    # Mescla segmentos single consecutivos com cx muito próximo (< 0.04 de diferença) para suavidade
+    # Mescla segmentos single consecutivos com cx muito próximo (< 0.02 de diferença) para suavidade
     merged = []
     for seg in segments:
         if (
             merged
             and merged[-1]["mode"] == "single"
             and seg["mode"] == "single"
-            and abs(merged[-1]["cx"] - seg["cx"]) < 0.04
+            and abs(merged[-1]["cx"] - seg["cx"]) < 0.02
         ):
             merged[-1]["end"] = seg["end"]
         else:
